@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}学习通答题台{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">学习通答题台</div>
+  <nav>
+    <a href="{{ url_for('index') }}">任务</a>
+    <a href="{{ url_for('courses') }}">课程</a>
+    <a href="{{ url_for('live') }}">实况</a>
+    <a href="{{ url_for('me') }}">我的</a>
+    <a href="{{ url_for('settings') }}">设置</a>
+  </nav>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% if not_found %}
+    <div class="card">页面不存在，<a href="{{ url_for('index') }}">回到任务列表</a>。</div>
+  {% else %}
+    {% block content %}{% endblock %}
+  {% endif %}
+</main>
+<footer class="foot">本地运行 · 仅给自己核对题目用 · 数据存在 data/app.db</footer>
+</body>
+</html>

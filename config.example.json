@@ -1,0 +1,36 @@
+{
+  "account": {
+    "username": "",
+    "password": ""
+  },
+  "course_url": "https://mooc1.chaoxing.com/mycourse/studentstudy?chapterId=xxxx&courseId=xxxx&clazzid=xxxx&cpi=xxxx&enc=xxxx&mooc2=1",
+  "browser": {
+    "path": "",
+    "headless": false,
+    "user_data_dir": "",
+    "arguments": [],
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0"
+  },
+  "ai": {
+    "provider": "openai",
+    "base_url": "https://api.deepseek.com/v1",
+    "api_key": "",
+    "model": "deepseek-chat",
+    "temperature": 0.2,
+    "timeout": 90,
+    "retries": 2
+  },
+  "font": {
+    "reference_font": "",
+    "charset": "common",
+    "threshold": 0.88,
+    "min_margin": 0.02,
+    "cache_dir": ".cache"
+  },
+  "run": {
+    "mode": "dry",
+    "types": [],
+    "limit": 0,
+    "wait_after_open": 6
+  }
+}

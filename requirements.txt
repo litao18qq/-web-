@@ -1,0 +1,6 @@
+Flask>=2.0.0
+DrissionPage>=4.0.0
+lxml>=4.5.0
+Pillow>=7.0.0
+numpy>=1.19.0
+requests>=2.20.0

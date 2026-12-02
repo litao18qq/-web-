@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}任务 #{{ task.id }} · 学习通答题台{% endblock %}
+{% block content %}
+
+<section class="card" id="head" data-task="{{ task.id }}">
+  <div class="row-between">
+    <h2>任务 #{{ task.id }}
+      <span class="badge {{ task.status }}" id="status">{{ task.status }}</span>
+    </h2>
+    <div class="actions">
+      {% if task.status in ('queued', 'running') %}
+        <button class="btn danger" id="cancel-btn" type="button">取消任务</button>
+      {% endif %}
+      <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}"
+            onsubmit="return confirm('删除任务 #{{ task.id }}？');">
+        <button class="btn small" type="submit">删除</button>
+      </form>
+      <a class="btn small" href="{{ url_for('index') }}">返回</a>
+    </div>
+  </div>
+
+  <div class="bar big"><i id="bar" style="width: {{ task.percent or 0 }}%"></i></div>
+  <p class="stage"><span id="stage-text">{{ task.stage or '' }}</span>
+    · <span id="percent-text">{{ task.percent or 0 }}%</span></p>
+
+  <div class="meta">
+    <div><span>模式</span>{{ task.mode }}{% if MODES.get(task.mode) %} · {{ MODES.get(task.mode) }}{% endif %}</div>
+    <div><span>账号</span>{{ account.username if account else '未指定' }}</div>
+    <div><span>创建</span>{{ task.created_at or '' }}</div>
+    <div><span>结束</span>{{ task.finished_at or '—' }}</div>
+  </div>
+  <p class="url">页面：{{ task.url }}</p>
+
+  {% if task.error %}
+    <div class="flash error" id="error">{错误} {{ task.error }}</div>
+  {% endif %}
+
+  {% if browser_open %}
+    <div class="flash info" id="live-banner">
+      浏览器窗口仍开着（任务跑完没有关闭），可以直接检查题目、改答案或手动提交。
+      <button class="btn small" type="button" id="close-browser">关闭浏览器</button>
+    </div>
+  {% endif %}
+
+  <div class="counters">
+    <div><span id="stat-total">{{ task.total or 0 }}</span><small>题目总数</small></div>
+    <div><span id="stat-answered">{{ task.answered or 0 }}</span><small>已作答</small></div>
+    <div><span id="stat-filled">{{ task.filled or 0 }}</span><small>已填进页面</small></div>
+    <div><span>{{ '是' if task.saved else '否' }}</span><small>已保存</small></div>
+    {% for name, count in counts.items() %}
+      <div><span>{{ count }}</span><small>{{ name }}</small></div>
+    {% endfor %}
+  </div>
+
+  {% if task.mode == 'video' %}
+    <div class="actions" id="video-controls" style="margin:10px 0">
+      <button class="btn small" type="button" data-action="pause">暂停</button>
+      <button class="btn small" type="button" data-action="resume">继续</button>
+      <button class="btn small" type="button" data-action="next">下一节</button>
+      <span class="hint" id="video-tip" style="margin:0"></span>
+    </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>题目与答案 <small class="muted">（共 {{ questions|length }} 条）</small></h2>
+  {% if questions %}
+    {% for q in questions %}
+      <div class="q">
+        <div class="q-head">
+          <span class="chip">{{ q.type_name }}</span>
+          <b>{{ q.idx }}.</b>
+          <span class="q-stem">{{ q.stem }}</span>
+          {% if q.filled == 1 %}<span class="badge ok">已填</span>
+          {% elif q.filled == 0 %}<span class="badge failed">未填</span>{% endif %}
+          {% if q.unsure %}<span class="badge warn">字体低置信 {{ q.unsure }} 字</span>{% endif %}
+        </div>
+        {% set opts = q.options|json_load %}
+        {% if opts %}
+          <ul class="opts">
+            {% for opt in opts %}
+              {% set chosen = opt.key in (q.answer or '') %}
+              <li class="{{ 'chosen' if chosen else '' }}">
+                <b>{{ opt.label }}.</b> {{ opt.text }}
+                {% if chosen %}<span class="tick">✓</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% set blanks = q.blanks|json_load %}
+        {% if blanks %}
+          <div class="blanks">
+            <span class="muted">共 {{ blanks|length }} 个空：</span>
+            {% for b in blanks %}<span class="chip">{{ b.label }}</span>{% endfor %}
+          </div>
+        {% endif %}
+        {% if q.answer_text %}
+          <div class="answer"><b>答案：</b>{{ q.answer_text }}</div>
+        {% elif q.answer %}
+          <div class="answer"><b>答案：</b>{{ q.answer }}</div>
+        {% else %}
+          <div class="answer muted">还没有答案</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty">还没有解析到题目，等任务跑起来再看。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>过程日志</h2>
+  <div class="logs" id="logs" data-last="{{ logs[-1].id if logs else 0 }}">
+    {% for log in logs %}
+      <div class="log-line {{ log.level }}">
+        <span class="ts">{{ log.ts }}</span>{{ log.message }}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<script>
+(function () {
+  var taskId = {{ task.id }};
+  var box = document.getElementById('logs');
+  var lastId = parseInt(box.dataset.last || '0', 10);
+  var sig = '{{ task.total or 0 }}|{{ task.answered or 0 }}|{{ task.filled or 0 }}';
+  var finished = ['success', 'failed', 'cancelled'];
+  var statusEl = document.getElementById('status');
+
+  function appendLog(log) {
+    var line = document.createElement('div');
+    line.className = 'log-line ' + log.level;
+    var ts = document.createElement('span');
+    ts.className = 'ts';
+    ts.textContent = log.ts;
+    line.appendChild(ts);
+    line.appendChild(document.createTextNode(log.message));
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function tick() {
+    fetch('/api/tasks/' + taskId + '?after_log=' + lastId)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error === 'not found') { return; }
+        document.getElementById('bar').style.width = (d.percent || 0) + '%';
+        document.getElementById('percent-text').textContent = (d.percent || 0) + '%';
+        document.getElementById('stage-text').textContent = d.stage || '';
+        statusEl.textContent = d.status;
+        statusEl.className = 'badge ' + d.status;
+        document.getElementById('stat-total').textContent = d.total || 0;
+        document.getElementById('stat-answered').textContent = d.answered || 0;
+        document.getElementById('stat-filled').textContent = d.filled || 0;
+        (d.logs || []).forEach(function (log) {
+          appendLog(log);
+          lastId = log.id;
+        });
+        var newSig = (d.total || 0) + '|' + (d.answered || 0) + '|' + (d.filled || 0);
+        if (newSig !== sig) {
+          // 题目/答案有更新，刷新一次让列表和计数同步
+          if (!document.hidden) { setTimeout(function () { location.reload(); }, 600); }
+          return;
+        }
+        if (finished.indexOf(d.status) === -1) {
+          setTimeout(tick, 1500);
+        } else {
+          var btn = document.getElementById('cancel-btn');
+          if (btn) { btn.remove(); }
+        }
+      })
+      .catch(function () { setTimeout(tick, 3000); });
+  }
+
+  box.scrollTop = box.scrollHeight;
+  if ({{ 'true' if task.status in ('queued', 'running') else 'false' }}) {
+    setTimeout(tick, 800);
+  }
+
+  var cancelBtn = document.getElementById('cancel-btn');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', function () {
+      if (!confirm('取消任务 #' + taskId + '？')) { return; }
+      cancelBtn.disabled = true;
+      fetch('/api/tasks/' + taskId + '/cancel', {method: 'POST'}).then(function () {
+        setTimeout(function () { location.reload(); }, 1200);
+      });
+    });
+  }
+
+  var closeBrowserBtn = document.getElementById('close-browser');
+  if (closeBrowserBtn) {
+    closeBrowserBtn.addEventListener('click', function () {
+      if (!confirm('关闭任务 #' + taskId + ' 留下的浏览器窗口？')) { return; }
+      closeBrowserBtn.disabled = true;
+      var body = new FormData();
+      body.append('task_id', taskId);
+      fetch('/api/browser/close', {method: 'POST', body: body}).then(function () {
+        setTimeout(function () { location.reload(); }, 500);
+      });
+    });
+  }
+  var videoControls = document.getElementById('video-controls');
+  if (videoControls) {
+    videoControls.addEventListener('click', function (event) {
+      var btn = event.target;
+      while (btn && btn.tagName !== 'BUTTON') { btn = btn.parentNode; }
+      if (!btn || !btn.getAttribute('data-action')) { return; }
+      var tip = document.getElementById('video-tip');
+      tip.textContent = '处理中…';
+      var body = new FormData();
+      body.append('task_id', taskId);
+      body.append('action', btn.getAttribute('data-action'));
+      fetch('/api/video/control', {method: 'POST', body: body})
+        .then(function (r) { return r.json(); })
+        .then(function (d) { tip.textContent = (d.ok ? '✓ ' : '✗ ') + d.message; })
+        .catch(function () { tip.textContent = '请求失败'; });
+    });
+  }
+})();
+</script>
+
+{% endblock %}

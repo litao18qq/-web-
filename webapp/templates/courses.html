@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}课程 · 学习通答题台{% endblock %}
+{% block content %}
+
+{% set pending = courses|selectattr('status', 'equalto', 'discovered')|list %}
+{% set my_courses = courses|rejectattr('status', 'equalto', 'discovered')|list %}
+
+<section class="grid two">
+  <div class="card">
+    <h2>从学习通导入课程</h2>
+    <p class="hint">用账号登录学习通首页，把「我学的课」整页读回来；勾选要保留的课程后会
+      自动同步它的章节和单元测试/检验，再回课程里一键批量加任务。</p>
+    {% if accounts %}
+      <form method="post" action="{{ url_for('discover_courses') }}" class="form">
+        <label>用哪个账号读取
+          <select name="account_id" required>
+            {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.username }}{% if a.note %} · {{ a.note }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn primary" type="submit">读取我的课程</button>
+        <span class="hint" style="margin:0 0 0 8px">会打开一次浏览器，约 20~30 秒</span>
+      </form>
+    {% else %}
+      <p class="empty">先去 <a href="{{ url_for('settings') }}">设置</a> 里添加一个学习通账号。</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>或者直接贴课程链接</h2>
+    {% if accounts %}
+      <form method="post" action="{{ url_for('add_course') }}" class="form">
+        <label>账号
+          <select name="account_id" required>
+            {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.username }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>课程链接（课程首页地址栏整段复制）
+          <textarea name="url" rows="2" required
+            placeholder="https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/stu?courseid=...&clazzid=...&cpi=..."></textarea>
+        </label>
+        <button class="btn" type="submit">添加并同步</button>
+      </form>
+    {% else %}
+      <p class="empty">先去设置里添加账号。</p>
+    {% endif %}
+  </div>
+</section>
+
+{% if pending %}
+<section class="card">
+  <h2>待选择 <small class="muted">{{ pending|length }} 门</small></h2>
+  <form method="post" action="{{ url_for('select_courses') }}">
+    <label class="checkbox" style="margin-bottom:10px">
+      <input type="checkbox" id="check-all" checked> 全选
+    </label>
+    <div class="item-grid">
+      {% for c in pending %}
+        <label class="item-card pick">
+          <span class="item-title">
+            <input type="checkbox" name="course_id" value="{{ c.id }}" class="pick-box" checked>
+            {{ c.title or ('课程 ' ~ c.courseid) }}
+          </span>
+          <span class="item-sub">courseid {{ c.courseid }} · clazzid {{ c.clazzid }}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn primary" type="submit">保留并同步勾选的课程</button>
+      <span class="hint" style="margin:0">没勾选的会被丢弃</span>
+    </div>
+  </form>
+</section>
+<script>
+  (function () {
+    var all = document.getElementById('check-all');
+    if (!all) { return; }
+    all.addEventListener('change', function () {
+      var boxes = document.querySelectorAll('.pick-box');
+      for (var i = 0; i < boxes.length; i++) { boxes[i].checked = all.checked; }
+    });
+  })();
+</script>
+{% endif %}
+
+{% if my_courses %}
+  <section class="course-grid">
+    {% for c in my_courses %}
+      <div class="course-card">
+        <div class="row-between">
+          <a class="course-title" href="{{ url_for('course_detail', course_id=c.id) }}">{{ c.title or ('课程 ' ~ c.courseid) }}</a>
+          <span class="badge {{ c.status }}">
+            {% if c.status == 'ready' %}已同步{% elif c.status == 'syncing' %}同步中{% elif c.status == 'failed' %}同步失败{% else %}待同步{% endif %}
+          </span>
+        </div>
+        {% set p = progress.get(c.id, {}) %}
+        <p class="course-meta">
+          {{ c.chapters or 0 }} 章 · {{ c.tasks or 0 }} 个任务点
+          {% if p and p.total %}
+            · 进度 {{ p.done }}/{{ p.total }} 节（还剩 {{ p.remaining }}）
+          {% endif %}
+          {% if c.synced_at %}<br><small>同步于 {{ c.synced_at }}</small>{% endif %}
+        </p>
+        {% if c.message and c.status != 'ready' %}
+          <p class="hint">{{ c.message }}</p>
+        {% endif %}
+        <div class="actions">
+          <a class="btn small" href="{{ url_for('course_detail', course_id=c.id) }}">进入</a>
+          {% if active_watch.get(c.id) %}
+            <form method="post" action="{{ url_for('cancel_watch', course_id=c.id) }}">
+              <button class="btn small danger" type="submit">取消添加</button>
+            </form>
+          {% elif c.status == 'ready' %}
+            <form method="post" action="{{ url_for('create_video_task', course_id=c.id) }}">
+              <button class="btn small primary" type="submit">添加刷课任务</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('resync_course', course_id=c.id) }}">
+            <button class="btn small" type="submit">重新同步</button>
+          </form>
+          <form method="post" action="{{ url_for('delete_course', course_id=c.id) }}"
+                onsubmit="return confirm('删除课程 {{ c.title }}？');">
+            <button class="btn small danger" type="submit">删除</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+{% elif not pending %}
+  <p class="empty">还没有课程，上面用「读取我的课程」或贴链接添加。</p>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}设置 · 学习通答题台{% endblock %}
+{% block content %}
+
+<form method="post" action="{{ url_for('settings') }}">
+  <section class="grid two">
+    <div class="card">
+      <h2>AI 配置</h2>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">接口类型</span>
+          <button type="button" class="opt-info" data-tip="走哪个 AI 接口">?</button>
+        </div>
+        <div class="seg">
+          <input type="radio" name="ai_provider" value="openai" id="prov-openai"
+                 {% if settings.get('ai_provider', 'openai') != 'mock' %}checked{% endif %}>
+          <label for="prov-openai">OpenAI 兼容</label>
+          <input type="radio" name="ai_provider" value="mock" id="prov-mock"
+                 {% if settings.get('ai_provider') == 'mock' %}checked{% endif %}>
+          <label for="prov-mock">Mock（不联网）</label>
+        </div>
+        <p class="opt-detail" hidden>
+          OpenAI 兼容：调你自己填的 base_url + model（DeepSeek / 通义 / 智谱 / Ollama 都行）。<br>
+          Mock：不联网，用占位答案，只用来跑通流程或调试页面。
+        </p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">API 地址（base_url）</span>
+          <button type="button" class="opt-info" data-tip="OpenAI 兼容地址">?</button>
+        </div>
+        <input class="opt-input" type="text" name="ai_base_url"
+               value="{{ settings.get('ai_base_url', 'https://api.deepseek.com/v1') }}"
+               placeholder="https://api.deepseek.com/v1">
+        <p class="opt-detail" hidden>例如 DeepSeek 是 <code>https://api.deepseek.com/v1</code>，本地 Ollama 是
+          <code>http://127.0.0.1:11434/v1</code>。末尾一般带 <code>/v1</code>。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">API Key</span>
+          <button type="button" class="opt-info" data-tip="留空表示不修改">?</button>
+        </div>
+        <input class="opt-input" type="password" name="ai_api_key" autocomplete="off"
+               placeholder="{{ settings.get('ai_api_key')|mask }}">
+        <p class="opt-detail" hidden>Key 只保存在本机 <code>data/app.db</code>。留空表示沿用原来的，
+          填新的会覆盖。页面上只显示掩码。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">模型</span>
+          <button type="button" class="opt-info" data-tip="填接口支持的模型名">?</button>
+        </div>
+        <input class="opt-input" type="text" name="ai_model"
+               value="{{ settings.get('ai_model', 'deepseek-chat') }}">
+        <p class="opt-detail" hidden>例如 <code>deepseek-chat</code>、<code>qwen-plus</code>、
+          <code>glm-4</code>。填错会返回 404/模型不存在。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">温度</span>
+          <button type="button" class="opt-info" data-tip="越低越稳">?</button>
+        </div>
+        <input class="opt-input" type="text" name="ai_temperature"
+               value="{{ settings.get('ai_temperature', '0.2') }}">
+        <p class="opt-detail" hidden>0~1，越低答案越稳定。做选择题建议 0.1~0.3。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>浏览器</h2>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">浏览器路径</span>
+          <button type="button" class="opt-info" data-tip="留空自动找">?</button>
+        </div>
+        <input class="opt-input" type="text" name="browser_path"
+               value="{{ settings.get('browser_path', '') }}"
+               placeholder="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe">
+        <p class="opt-detail" hidden>留空会自动找 Chrome / Edge。填了就用你指定的浏览器。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">无头运行</span>
+          <button type="button" class="opt-info" data-tip="不开窗口">?</button>
+        </div>
+        <label class="opt-switch">
+          <input type="checkbox" name="browser_headless"
+                 {% if settings.get('browser_headless') == '1' %}checked{% endif %}>
+          <span>{{ '已开启' if settings.get('browser_headless') == '1' else '已关闭' }}</span>
+        </label>
+        <p class="opt-detail" hidden>开启后浏览器不显示窗口。第一次登录建议关闭，方便手动拖滑块验证。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">内置查看（不弹浏览器窗口）</span>
+          <button type="button" class="opt-info" data-tip="在实况页看截图">?</button>
+        </div>
+        <label class="opt-switch">
+          <input type="checkbox" name="embed_view"
+                 {% if settings.get('embed_view') == '1' %}checked{% endif %}>
+          <span>{{ '已开启' if settings.get('embed_view') == '1' else '已关闭' }}</span>
+        </label>
+        <p class="opt-detail" hidden>开启后课程同步、刷课都在无头浏览器里跑，不弹独立窗口；
+          顶部「实况」菜单里能看到当前任务正在操作的页面（每 1.2 秒一张截图）。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">打开页面后等待秒数</span>
+          <button type="button" class="opt-info" data-tip="网络慢就调大">?</button>
+        </div>
+        <input class="opt-input" type="text" name="wait_after_open"
+               value="{{ settings.get('wait_after_open', '6') }}">
+        <p class="opt-detail" hidden>打开章节页后等多久再找题目。页面加载慢 / 经常“没找到题目”就调到 8~10。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">任务跑完保留浏览器窗口</span>
+          <button type="button" class="opt-info" data-tip="方便人工接管">?</button>
+        </div>
+        <label class="opt-switch">
+          <input type="checkbox" name="keep_open"
+                 {% if settings.get('keep_open', '1') == '1' %}checked{% endif %}>
+          <span>{{ '已开启' if settings.get('keep_open', '1') == '1' else '已关闭' }}</span>
+        </label>
+        <p class="opt-detail" hidden>任务结束后窗口不关，方便你检查、改答案或手动提交；
+          下个任务开始前会自动关掉上一个。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>刷课设置</h2>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">视频倍速</span>
+          <button type="button" class="opt-info" data-tip="播放速度">?</button>
+        </div>
+        <input class="opt-input" type="text" name="video_rate"
+               value="{{ settings.get('video_rate', '1.5') }}">
+        <p class="opt-detail" hidden>常用 1.5~2 倍。超星有些课会限制倍速，设太高可能被拉回 1 倍。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">连播节数</span>
+          <button type="button" class="opt-info" data-tip="0 = 一直刷">?</button>
+        </div>
+        <input class="opt-input" type="text" name="video_limit"
+               value="{{ settings.get('video_limit', '5') }}">
+        <p class="opt-detail" hidden>一次任务最多处理多少节。<code>0</code> 表示一直刷到没有视频/测验为止。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">任务点完成后再等几秒</span>
+          <button type="button" class="opt-info" data-tip="防止上一节没记上">?</button>
+        </div>
+        <input class="opt-input" type="text" name="video_settle"
+               value="{{ settings.get('video_settle', '3') }}">
+        <p class="opt-detail" hidden>检测到完成 / 切下一节前先等几秒，让超星把进度存上，避免“上一节没完成”。
+          默认 3 秒，网络慢可以调到 5。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">答题前 AI 复核</span>
+          <button type="button" class="opt-info" data-tip="多一次调用，更稳">?</button>
+        </div>
+        <label class="opt-switch">
+          <input type="checkbox" name="ai_verify"
+                 {% if settings.get('ai_verify') == '1' %}checked{% endif %}>
+          <span>{{ '已开启' if settings.get('ai_verify') == '1' else '已关闭' }}</span>
+        </label>
+        <p class="opt-detail" hidden>答完后再让 AI 逐题检查一遍，只返回需要修改的题；
+          会多一次 API 调用（慢几秒），选择题更容易对。跟「自动提交」搭配效果最好。</p>
+      </div>
+
+      <div class="opt-row">
+        <div class="opt-head">
+          <span class="opt-label">答完自动提交</span>
+          <button type="button" class="opt-info" data-tip="只对课程任务生效">?</button>
+        </div>
+        <label class="opt-switch">
+          <input type="checkbox" name="auto_submit"
+                 {% if settings.get('auto_submit') == '1' %}checked{% endif %}>
+          <span>{{ '已开启' if settings.get('auto_submit') == '1' else '已关闭' }}</span>
+        </label>
+        <p class="opt-detail" hidden>开启后，课程里创建的任务 / 视频刷课答完会自动点「提交」并确认弹窗；
+          手动贴 URL 的任务仍然只填不交，方便你核对。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>保存 / 其他</h2>
+      <p class="hint">账号添加和删除在 <a href="{{ url_for('me') }}">「我的」</a>；
+        实时画面在 <a href="{{ url_for('live') }}">「实况」</a>。</p>
+      <div class="actions">
+        <button class="btn primary" type="submit">保存设置</button>
+        <button class="btn" type="button" id="test-ai">测试 AI 连接</button>
+      </div>
+      <p class="hint" id="test-result"></p>
+      <p class="opt-detail">点每个选项旁边的 <b>?</b> 可以展开说明；鼠标停上去也会显示一句提示。</p>
+    </div>
+  </section>
+</form>
+
+<script>
+(function () {
+  document.querySelectorAll('.opt-info').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var row = btn.closest('.opt-row');
+      var detail = row ? row.querySelector('.opt-detail') : null;
+      if (detail) { detail.hidden = !detail.hidden; }
+    });
+  });
+
+  document.querySelectorAll('.opt-switch input').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      var span = cb.parentElement.querySelector('span');
+      if (span) { span.textContent = cb.checked ? '已开启' : '已关闭'; }
+    });
+  });
+
+  document.getElementById('test-ai').addEventListener('click', function () {
+    var out = document.getElementById('test-result');
+    out.textContent = '测试中...';
+    fetch('/api/ai/test', {method: 'POST'})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        out.textContent = (d.ok ? '✓ ' : '✗ ') + d.message;
+        out.className = 'hint ' + (d.ok ? 'ok-text' : 'err-text');
+      })
+      .catch(function (e) { out.textContent = '请求失败: ' + e; });
+  });
+})();
+</script>
+
+{% endblock %}

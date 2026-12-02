@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}实况 · 学习通答题台{% endblock %}
+{% block content %}
+
+<section class="card" id="live-head" data-task="">
+  <div class="row-between">
+    <h2>实况 <small class="muted" id="live-title">正在检查浏览器…</small></h2>
+    <div class="actions">
+      <a class="btn small" id="live-task-link" href="#" style="display:none">看任务详情</a>
+      <form method="post" id="close-live-form" style="display:none">
+        <button class="btn small danger" type="submit">关闭浏览器</button>
+      </form>
+    </div>
+  </div>
+  <p class="hint" id="live-hint">这里显示自动化浏览器正在操作的页面（每 1.2 秒刷新一张截图）。</p>
+</section>
+
+<section class="card live-card">
+  <div class="live-frame">
+    <img id="live-shot" alt="实况截图" style="display:none">
+    <div class="empty" id="live-empty">当前没有打开的浏览器。任务在跑、或跑完后保留了窗口时，这里会显示内置界面。</div>
+  </div>
+</section>
+
+<script>
+(function () {
+  var shot = document.getElementById('live-shot');
+  var empty = document.getElementById('live-empty');
+  var title = document.getElementById('live-title');
+  var hint = document.getElementById('live-hint');
+  var link = document.getElementById('live-task-link');
+  var closeForm = document.getElementById('close-live-form');
+  var lastUrl = '';
+  var timerId = null;
+  var infoTimer = null;
+
+  function clearTimer() { if (timerId) { clearTimeout(timerId); timerId = null; } }
+
+  function showEmpty(message) {
+    clearTimer();
+    shot.style.display = 'none';
+    empty.style.display = '';
+    empty.textContent = message || '当前没有打开的浏览器。任务在跑、或跑完后保留了窗口时，这里会显示内置界面。';
+    title.textContent = '没有浏览器';
+    link.style.display = 'none';
+    closeForm.style.display = 'none';
+  }
+
+  function tickShot() {
+    clearTimer();
+    var img = new Image();
+    img.onload = function () {
+      shot.src = img.src;
+      shot.style.display = '';
+      empty.style.display = 'none';
+      timerId = setTimeout(tickShot, 1200);
+    };
+    img.onerror = function () {
+      shot.style.display = 'none';
+      empty.style.display = '';
+      empty.textContent = '正在切换页面，等它加载完…';
+      timerId = setTimeout(tickShot, 1500);
+    };
+    img.src = '/api/live/shot?t=' + Date.now();
+  }
+
+  function tickInfo() {
+    fetch('/api/live/info')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) {
+          showEmpty(d.message || '当前没有打开的浏览器');
+          return;
+        }
+        title.textContent = d.label || ('任务 #' + d.task_id);
+        hint.textContent = '页面：' + (d.url || '');
+        if (d.kind === 'task' && d.task_id) {
+          link.href = '/tasks/' + d.task_id;
+          link.style.display = '';
+        } else {
+          link.style.display = 'none';
+        }
+        closeForm.style.display = '';
+        closeForm.action = '/api/browser/close';
+        var hasShot = shot.style.display !== 'none';
+        if (!hasShot) { tickShot(); }
+      })
+      .catch(function () { showEmpty('后台没响应，稍后重试'); });
+    infoTimer = setTimeout(tickInfo, 2000);
+  }
+
+  closeForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    fetch('/api/browser/close', {method: 'POST'}).then(function () {
+      setTimeout(tickInfo, 800);
+    });
+  });
+
+  tickInfo();
+})();
+</script>
+
+{% endblock %}

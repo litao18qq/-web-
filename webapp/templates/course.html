@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title or '课程' }} · 学习通答题台{% endblock %}
+{% block content %}
+
+<section class="card">
+  <div class="row-between">
+    <h2>{{ course.title or ('课程 ' ~ course.courseid) }}
+      <span class="badge {{ course.status }}">
+        {% if course.status == 'ready' %}已同步{% elif course.status == 'syncing' %}同步中{% elif course.status == 'failed' %}同步失败{% else %}待同步{% endif %}
+      </span>
+    </h2>
+    <div class="actions">
+      <form method="post" action="{{ url_for('refresh_progress', course_id=course.id) }}">
+        <button class="btn small" type="submit">刷新进度</button>
+      </form>
+      <form method="post" action="{{ url_for('resync_course', course_id=course.id) }}">
+        <button class="btn small" type="submit">重新同步</button>
+      </form>
+      <form method="post" action="{{ url_for('delete_course', course_id=course.id) }}"
+            onsubmit="return confirm('删除这门课？');">
+        <button class="btn small danger" type="submit">删除</button>
+      </form>
+      <a class="btn small" href="{{ url_for('courses') }}">返回</a>
+    </div>
+  </div>
+  <div class="meta">
+    <div><span>账号</span>{{ account.username if account else '—' }}</div>
+    <div><span>进度</span>{{ progress.done }}/{{ progress.total }} 节</div>
+    <div><span>还剩</span>{{ progress.remaining }} 节没刷</div>
+    <div><span>作业/测验</span>{{ counts.get('work', 0) }}</div>
+  </div>
+  {% if progress.total %}
+    <div class="bar"><i style="width: {{ (100 * progress.done / progress.total)|round|int }}%"></i></div>
+    <p class="hint">课程进度：已完成 {{ progress.done }} 节，还剩 {{ progress.remaining }} 节。
+      {% if stale %}（进度可能不是最新：点「刷新进度」只读一下课程页，约 10 秒）{% endif %}
+      {% if course.synced_at %}<br><small>进度更新于 {{ course.synced_at }}</small>{% endif %}
+    </p>
+  {% endif %}
+  {% if course.message and course.status != 'ready' %}
+    <p class="hint">{{ course.message }}</p>
+  {% endif %}
+</section>
+
+{% if works %}
+<section class="card">
+  <h2>单元测试 / 作业 <small class="muted">{{ works|length }} 个</small></h2>
+  <form method="post" action="{{ url_for('create_course_tasks', course_id=course.id) }}">
+    <label class="checkbox" style="margin-bottom:8px">
+      <input type="checkbox" id="works-all" checked> 全选当前任务
+    </label>
+    <div class="item-grid">
+      {% for item in works %}
+        <label class="item-card pick">
+          <span class="item-title">
+            <input type="checkbox" name="item_id" value="{{ item.id }}" class="work-item" checked>
+            {{ item.title }}
+          </span>
+          <span class="item-sub">{{ item.chapter_title }}{% if item.workid %} · {{ item.workid[:8] }}{% endif %}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <select name="mode" class="mode-select">
+        <option value="dry">抓取解析</option>
+        <option value="fill">填写</option>
+      </select>
+      <button class="btn primary" type="submit">把勾选的加入任务</button>
+      <span class="hint" style="margin:0">默认全选；一次把整门课的单元测试排进队列，不用再一个个贴地址</span>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>视频控制 <small class="muted">手动选起始节</small></h2>
+  {% if chapters %}
+    <p class="hint">
+      当前进度：已完成 {{ progress.done }}/{{ progress.total }} 节，还剩
+      <b>{{ progress.remaining }}</b> 节没刷。
+      {% if next_chapter %}
+        推荐从 <b>{{ next_chapter.number }} {{ next_chapter.title }}</b> 开始。
+      {% else %}
+        这门课已经全部完成，也可以选一节重刷。
+      {% endif %}
+    </p>
+    {% if unfinished %}
+      <p class="hint">
+        待补清单（按目录顺序，{{ unfinished|length }} 节）：
+        {% for it in unfinished[:10] %}{{ it.number }}{% if not loop.last %}、{% endif %}{% endfor %}{% if unfinished|length > 10 %} …{% endif %}
+      </p>
+    {% endif %}
+    <form method="post" action="{{ url_for('create_video_task', course_id=course.id) }}" class="form">
+      <label>从哪一节开始刷
+        <select name="chapter_item_id" required>
+          {% for item in chapters %}
+            <option value="{{ item.id }}" {% if next_chapter and item.id == next_chapter.id %}selected{% endif %}>
+              {{ item.number }} {{ item.title }}{% if item.state %}（{{ item.state }}）{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="hint">从选中的这一节开始往后刷；后面的章节里已完成的会自动跳过。
+        点开始时会重新读一遍课程页实时状态。</p>
+      <button class="btn primary" type="submit">从这一节开始刷课</button>
+    </form>
+  {% else %}
+    <p class="empty">还没有章节数据，先点上面的「重新同步」。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>章节 <small class="muted">{{ units.values()|map('length')|sum }} 节</small></h2>
+  {% if units %}
+    {% for unit, items in units.items() %}
+      <div class="unit">
+        <div class="unit-title">{{ unit }}</div>
+        <div class="item-grid">
+          {% for item in items %}
+            <div class="item-card">
+              <div class="item-title">
+                <span class="chip">{{ item.number }}</span> {{ item.title }}
+              </div>
+              <div class="item-sub">
+                {% if item.state %}<span class="badge {{ 'ok' if item.state == '已完成' else 'queued' }}">{{ item.state }}</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty">
+      {% if course.status == 'syncing' %}正在同步，稍等刷新…{% else %}还没有章节数据，点上面的「重新同步」。{% endif %}
+    </p>
+  {% endif %}
+</section>
+
+{% if others %}
+
+{% endif %}
+
+<script>
+  (function () {
+    var all = document.getElementById('works-all');
+    if (!all) { return; }
+    all.addEventListener('change', function () {
+      var boxes = document.querySelectorAll('.work-item');
+      for (var i = 0; i < boxes.length; i++) { boxes[i].checked = all.checked; }
+    });
+  })();
+</script>
+
+<script>
+(function () {
+  var courseId = {{ course.id }};
+  var initialDone = {{ progress.done }};
+  function poll() {
+    fetch('/api/courses/' + courseId + '/progress')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.active) { setTimeout(poll, 1500); return; }
+        if (typeof d.done === 'number' && d.done !== initialDone) { location.reload(); }
+      })
+      .catch(function () {});
+  }
+  setTimeout(poll, 1200);
+})();
+</script>
+
+{% endblock %}
