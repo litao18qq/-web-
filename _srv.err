@@ -1,0 +1,27 @@
+ * Running on http://127.0.0.1:8000/ (Press CTRL+C to quit)
+127.0.0.1 - - [02/Dec/2026 13:22:51] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:51] "GET /courses HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:51] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:51] "GET /me HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:51] "GET /live HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:59] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:22:59] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:23:47] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:23:47] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:23:48] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [02/Dec/2026 13:23:51] "GET /courses HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:23:51] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:23:52] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:23:52] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:04] "GET /me HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:04] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:06] "GET /live HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:06] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:06] "GET /api/live/info HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:06] "GET /courses HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:06] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:08] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:08] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:09] "GET /live HTTP/1.1" 200 -
+127.0.0.1 - - [02/Dec/2026 13:24:09] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [02/Dec/2026 13:24:09] "GET /api/live/info HTTP/1.1" 200 -
